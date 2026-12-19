@@ -2,7 +2,7 @@
 
 **A simple, beautiful web app to help students plan, track and improve their studies.**
 
-**Live Demo:** https://arnopdebnath460-maker.github.io/Studysprint/
+**Live Demo:** https://github.com/arnopdebnath460-maker/Studysprint/
 **Problem:** IAIB 2026 - Build a Browser-Based Study Planner
 
 ### Who is it for?
