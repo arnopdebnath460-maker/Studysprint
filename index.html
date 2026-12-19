@@ -47,4 +47,131 @@ canvas{width:100%;max-height:220px}
 
 <div class="grid">
 <div class="card">
-<h3 style="margin:0">➕ Add / Edit Session (
+<h3 style="margin:0">➕ Add / Edit Session (F1)</h3>
+<input type="hidden" id="editId">
+<label>Date</label><input type="date" id="date">
+<label>Subject</label><select id="subject"><option value="">Select Subject</option><option>Maths</option><option>Science</option><option>English</option><option>Social Science</option><option>Hindi</option><option>Computer</option><option>Physics</option><option>Chemistry</option><option>Biology</option></select>
+<label>Topic (optional)</label><input type="text" id="topic" placeholder="e.g. Algebra">
+<label>Minutes Studied</label><input type="number" id="minutes" min="1" max="720" placeholder="e.g. 45">
+<label>Confidence (1-5)</label><select id="confidence"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<p id="error" style="color:#f87171;font-size:13px"></p>
+<button onclick="saveSession()" id="saveBtn">Save Session</button>
+<button class="secondary" onclick="resetForm()">Clear</button>
+</div>
+
+<div>
+<div class="card"><h3 style="margin:0">📊 Dashboard</h3>
+<div class="stats">
+<div class="stat"><b id="totalHours">0h</b><span>Last 7 Days</span></div>
+<div class="stat"><b id="totalSessions">0</b><span>Total Sessions</span></div>
+<div class="stat"><b id="weakest">-</b><span>Weakest Subject</span></div>
+<div class="stat"><b id="avgConf">-</b><span>Avg Confidence</span></div>
+</div>
+<h4>Study Time Per Subject</h4><canvas id="chart" width="400" height="220"></canvas>
+</div>
+<div class="card"><h3 style="margin:0">🔔 Smart Alerts (F6)</h3><div id="alerts"></div></div>
+</div>
+</div>
+
+<div class="card">
+<h3 style="margin:0">🔍 History & Filter (F2, F3, F4)</h3>
+<div class="flex" style="margin-top:10px">
+<input type="text" id="search" placeholder="Search subject / topic..." oninput="render()">
+<select id="filterSubject" onchange="render()"><option value="">All Subjects</option><option>Maths</option><option>Science</option><option>English</option><option>Social Science</option><option>Hindi</option><option>Computer</option><option>Physics</option><option>Chemistry</option><option>Biology</option></select>
+</div>
+<div class="flex"><div><label>From Date</label><input type="date" id="fromDate" onchange="render()"></div><div><label>To Date</label><input type="date" id="toDate" onchange="render()"></div></div>
+<button class="secondary" onclick="loadSample()">Load Sample Data (for demo)</button>
+<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Subject</th><th>Topic</th><th>Minutes</th><th>Confidence</th><th>Action</th></tr></thead><tbody id="list"></tbody></table></div>
+<p id="empty" style="text-align:center;color:#94a3b8">No sessions yet. Add one above.</p>
+</div>
+
+<div class="card" style="font-size:13px;color:#94a3b8">
+<b style="color:white">Bonus:</b> Exam Countdown - <span id="countdown"></span> | Study Streak: <b id="streak" style="color:white">0 days</b> | Tip: <span id="coach"></span>
+</div>
+<p style="text-align:center;font-size:12px;color:#64748b">Built with HTML, CSS, JavaScript • Data saved in browser localStorage • No login • Fictional sample data</p>
+</div>
+
+<script>
+let sessions = JSON.parse(localStorage.getItem('studysync_sessions')||'[]');
+let goal = parseInt(localStorage.getItem('studysync_goal')||'10');
+document.getElementById('goalInput').value = goal;
+document.getElementById('date').valueAsDate = new Date();
+
+function saveGoal(){ let g=parseInt(document.getElementById('goalInput').value); if(!g||g<=0){alert('Enter valid goal >0');return;} goal=g; localStorage.setItem('studysync_goal',g); render(); alert('Goal saved: '+g+' hours/week'); }
+function saveSession(){
+ let date=document.getElementById('date').value, subject=document.getElementById('subject').value, topic=document.getElementById('topic').value.trim(), minutes=parseInt(document.getElementById('minutes').value), conf=document.getElementById('confidence').value, editId=document.getElementById('editId').value;
+ let err=document.getElementById('error'); err.textContent='';
+ if(!date){err.textContent='Date is required';return;}
+ if(new Date(date) > new Date()){err.textContent='Date cannot be in future';return;}
+ if(!subject){err.textContent='Select a subject';return;}
+ if(!minutes||minutes<=0||minutes>720){err.textContent='Minutes must be 1 to 720';return;}
+ if(!conf){err.textContent='Select confidence 1-5';return;}
+ let obj={id:editId||Date.now().toString(),date,subject,topic:topic||'-',minutes,confidence:parseInt(conf)};
+ if(editId){ sessions=sessions.map(s=>s.id==editId?obj:s); } else sessions.push(obj);
+ localStorage.setItem('studysync_sessions',JSON.stringify(sessions)); resetForm(); render();
+}
+function resetForm(){ document.getElementById('editId').value=''; document.getElementById('topic').value=''; document.getElementById('minutes').value=''; document.getElementById('subject').value=''; document.getElementById('confidence').value=''; document.getElementById('date').valueAsDate=new Date(); document.getElementById('saveBtn').textContent='Save Session'; }
+function editSession(id){ let s=sessions.find(x=>x.id==id); document.getElementById('editId').value=s.id; document.getElementById('date').value=s.date; document.getElementById('subject').value=s.subject; document.getElementById('topic').value=s.topic=='-'?'':s.topic; document.getElementById('minutes').value=s.minutes; document.getElementById('confidence').value=s.confidence; document.getElementById('saveBtn').textContent='Update Session'; window.scrollTo({top:0,behavior:'smooth'}); }
+function deleteSession(id){ if(!confirm('Delete this session?'))return; sessions=sessions.filter(s=>s.id!=id); localStorage.setItem('studysync_sessions',JSON.stringify(sessions)); render(); }
+function loadSample(){
+ if(sessions.length>0 && !confirm('Add sample data?'))return;
+ let today=new Date(); let fmt=d=>d.toISOString().slice(0,10);
+ let add=(days,sub,top,min,conf)=>{let d=new Date(today); d.setDate(d.getDate()-days); sessions.push({id:Date.now()+Math.random(),date:fmt(d),subject:sub,topic:top,minutes:min,confidence:conf})};
+ add(0,'Maths','Algebra',45,3); add(1,'Science','Light',60,4); add(1,'Maths','Geometry',30,2); add(2,'English','Grammar',40,4); add(4,'Science','Acids',50,3); add(5,'Social Science','History',35,5);
+ localStorage.setItem('studysync_sessions',JSON.stringify(sessions)); render();
+}
+function getWeekSessions(){ let now=new Date(); let weekAgo=new Date(); weekAgo.setDate(now.getDate()-6); return sessions.filter(s=>{let d=new Date(s.date); return d>=weekAgo && d<=now;}); }
+
+function render(){
+ let search=document.getElementById('search').value.toLowerCase(), fs=document.getElementById('filterSubject').value, from=document.getElementById('fromDate').value, to=document.getElementById('toDate').value;
+ let filtered=[...sessions].sort((a,b)=>new Date(b.date)-new Date(a.date)).filter(s=>{
+   if(fs && s.subject!=fs) return false;
+   if(search && !(s.subject.toLowerCase().includes(search)||s.topic.toLowerCase().includes(search))) return false;
+   if(from && s.date<from) return false; if(to && s.date>to) return false; return true;
+ });
+ let tbody=document.getElementById('list'); tbody.innerHTML=filtered.map(s=>`<tr><td>${s.date}</td><td><span class="badge">${s.subject}</span></td><td>${s.topic}</td><td>${s.minutes} min</td><td>${'⭐'.repeat(s.confidence)} ${s.confidence}</td><td><button class="small" onclick="editSession('${s.id}')">Edit</button><button class="small danger" onclick="deleteSession('${s.id}')">Delete</button></td></tr>`).join('');
+ document.getElementById('empty').style.display=filtered.length?'none':'block';
+
+ // Dashboard
+ let week=getWeekSessions(); let weekMin=week.reduce((a,s)=>a+s.minutes,0); let weekHours=(weekMin/60);
+ document.getElementById('totalHours').textContent=weekHours.toFixed(1)+'h';
+ document.getElementById('totalSessions').textContent=sessions.length;
+ // Weakest = lowest avg confidence
+ let byConf={}; sessions.forEach(s=>{byConf[s.subject]=byConf[s.subject]||[]; byConf[s.subject].push(s.confidence)});
+ let weakest='-'; let lowest=99; for(let k in byConf){let avg=byConf[k].reduce((a,b)=>a+b,0)/byConf[k].length; if(avg<lowest){lowest=avg; weakest=k+' ('+avg.toFixed(1)+')'}} 
+ document.getElementById('weakest').textContent=weakest;
+ document.getElementById('avgConf').textContent=sessions.length?(sessions.reduce((a,s)=>a+s.confidence,0)/sessions.length).toFixed(1)+' / 5':'-';
+
+ // Progress
+ let pct=Math.min(100,(weekHours/goal)*100); document.getElementById('progressBar').style.width=pct+'%';
+ document.getElementById('goalText').textContent=`Goal: ${goal} hours/week • Done: ${weekHours.toFixed(1)}h`;
+ document.getElementById('progressText').textContent=pct.toFixed(0)+'% completed';
+
+ // Chart
+ let bySub={}; week.forEach(s=>bySub[s.subject]=(bySub[s.subject]||0)+s.minutes);
+ let ctx=document.getElementById('chart').getContext('2d'); ctx.clearRect(0,0,400,220);
+ let keys=Object.keys(bySub); let max=Math.max(...Object.values(bySub),1); let colors=['#6366f1','#22d3ee','#f59e0b','#10b981','#ef4444','#a78bfa'];
+ if(keys.length==0){ctx.fillStyle='#94a3b8';ctx.font='14px sans-serif';ctx.fillText('No data in last 7 days - add a session',20,100);}
+ keys.forEach((k,i)=>{let h=(bySub[k]/max)*150; let x=20+i*60; ctx.fillStyle=colors[i%colors.length]; ctx.fillRect(x,180-h,40,h); ctx.fillStyle='white'; ctx.font='12px sans-serif'; ctx.fillText(k.slice(0,7),x,200); ctx.fillText(Math.round(bySub[k]/60*10)/10+'h',x,170-h);});
+
+ // Alerts F6
+ let alerts=document.getElementById('alerts'); let html='';
+ let subjects=['Maths','Science','English','Social Science','Hindi','Computer','Physics','Chemistry','Biology'];
+ let now=new Date();
+ subjects.forEach(sub=>{ let last=sessions.filter(s=>s.subject==sub).sort((a,b)=>new Date(b.date)-new Date(a.date))[0]; if(last){let diff=Math.floor((now-new Date(last.date))/(1000*60*60*24)); if(diff>=3) html+=`<div class="alert warn">⚠️ You haven't studied ${sub} for ${diff} days. Time to revise it!</div>`; }});
+ let remaining=goal-weekHours;
+ if(remaining>0) html+=`<div class="alert info">⏰ You're ${remaining.toFixed(1)} hours short of this week's target. Study ${(remaining/7*60).toFixed(0)} mins per day to catch up.</div>`;
+ else if(sessions.length>0) html+=`<div class="alert good">🎉 Goal Achieved! You completed ${goal} hours this week.</div>`;
+ if(weakest!='-') html+=`<div class="alert warn">📉 Weakest subject: ${weakest} - Focus extra 20 mins on it today.</div>`;
+ if(!html) html=`<div class="alert good">✅ All good! Add a session to see smart alerts.</div>`;
+ alerts.innerHTML=html;
+
+ // Bonus - streak & countdown & coach
+ let dates=[...new Set(sessions.map(s=>s.date))].sort().reverse(); let streak=0; let d=new Date(); while(dates.includes(d.toISOString().slice(0,10))){streak++; d.setDate(d.getDate()-1);} document.getElementById('streak').textContent=streak+' days';
+ let exam=new Date('2027-03-01'); let daysLeft=Math.ceil((exam-now)/(1000*60*60*24)); document.getElementById('countdown').textContent=daysLeft+' days left (1 Mar 2027)';
+ document.getElementById('coach').textContent = weakest!='-' ? `Revise ${weakest.split(' ')[0]} first today, its confidence is lowest.` : 'Log your first session to get a personal tip.';
+}
+render();
+</script>
+</body>
+</html>
